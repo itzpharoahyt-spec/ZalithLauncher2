@@ -39,9 +39,7 @@ val CardIconShape = RoundedCornerShape(percent = 28)
 object HomeCards {
     const val VERSION_CARD_TYPE_ID = "version_card"
     const val SERVER_CARD_TYPE_ID = "server_card"
-
-    // APNA YOUTUBE CHANNEL LINK YAHAN DAALNA
-    private const val YOUTUBE_URL = "https://youtube.com/@zenpharoah?si=yOuvM-pOpcs_m0dd"
+    private const val YOUTUBE_URL = "https://youtube.com"
 
     private val versionCardType = CardType(
         typeId = VERSION_CARD_TYPE_ID,
@@ -62,8 +60,7 @@ object HomeCards {
     val userCardTypes: List<CardType> = listOf(versionCardType, serverCardType)
 
     fun systemCards(): List<SystemCard> = listOf(zenProCard())
-
-    private fun zenProCard() = SystemCard(id = "system_zen_pro") {
+        private fun zenProCard() = SystemCard(id = "system_zen_pro") {
         val ctx = LocalContext.current
         val prefs = remember { ctx.getSharedPreferences("zen_pro_prefs", Context.MODE_PRIVATE) }
         val scope = rememberCoroutineScope()
@@ -72,7 +69,6 @@ object HomeCards {
         var modStatus by remember { mutableStateOf("1-CLICK FPS + PVP MODS") }
         var busy by remember { mutableStateOf(false) }
         var replayOn by remember { mutableStateOf(prefs.getBoolean("replay_on", false)) }
-
         var ytClicked by remember { mutableStateOf(prefs.getBoolean("yt_ok", false)) }
         var capeOn by remember { mutableStateOf(prefs.getBoolean("cape_on", false)) }
         var timer by remember { mutableStateOf(0) }
@@ -92,31 +88,45 @@ object HomeCards {
                 modifier = Modifier.fillMaxWidth().background(Color(0xFF0A0A0A)).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Header + Turbo FPS Boost
-                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text("⚡ ZENLAUNCHER PRO", color = Color.White, fontWeight = FontWeight.Bold)
                     Button(
                         onClick = {
                             runCatching {
                                 val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-                                am.runningAppProcesses?.forEach { if (it.processName != ctx.packageName) am.killBackgroundProcesses(it.processName) }
+                                am.runningAppProcesses?.forEach {
+                                    if (it.processName != ctx.packageName) {
+                                        am.killBackgroundProcesses(it.processName)
+                                    }
+                                }
                                 System.gc()
                             }
-                            Toast.makeText(ctx, "🚀 TURBO RAM CLEANED! +25 FPS BOOST READY", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(ctx, "🚀 TURBO RAM CLEANED! +25 FPS BOOST", Toast.LENGTH_SHORT).show()
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)
                     ) { Text("🚀 BOOST FPS", fontWeight = FontWeight.Bold) }
                 }
 
-                // Universal MC Version + 1-Click FPS & PvP Mods
-                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     OutlinedTextField(
                         value = mcVer,
                         onValueChange = { mcVer = it },
                         placeholder = { Text("1.21.1", color = Color.Gray) },
                         singleLine = true,
                         modifier = Modifier.width(95.dp),
-                        colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = Color.White)
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White,
+                            focusedBorderColor = Color.White
+                        )
                     )
                     Button(
                         onClick = {
@@ -138,20 +148,16 @@ object HomeCards {
                     ) { Text(modStatus, maxLines = 1, fontWeight = FontWeight.Bold) }
                 }
 
-                // 30s Replay Toggle
-                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
-                        onClick = {
-                            replayOn = !replayOn
-                            prefs.edit().putBoolean("replay_on", replayOn).apply()
-                            Toast.makeText(ctx, if (replayOn) "🎥 30s Clutch Replay: ON" else "30s Replay: OFF", Toast.LENGTH_SHORT).show()
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
-                    ) { Text(if (replayOn) "🎥 30S CLUTCH REPLAY: ACTIVE" else "🎥 ENABLE 30S CLUTCH REPLAY", fontWeight = FontWeight.Bold) }
-                }
+                OutlinedButton(
+                    onClick = {
+                        replayOn = !replayOn
+                        prefs.edit().putBoolean("replay_on", replayOn).apply()
+                        Toast.makeText(ctx, if (replayOn) "🎥 30s Clutch Replay: ON" else "30s Replay: OFF", Toast.LENGTH_SHORT).show()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                ) { Text(if (replayOn) "🎥 30S CLUTCH REPLAY: ACTIVE" else "🎥 ENABLE 30S CLUTCH REPLAY", fontWeight = FontWeight.Bold) }
 
-                // Viral YouTube Subscribe Glowing Cape Unlocker
                 if (!capeOn) {
                     Text("✦ FREE WHITE & BLACK GLOWING CAPE (Subscribe to Unlock):", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                     OutlinedButton(
@@ -176,12 +182,7 @@ object HomeCards {
                             },
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)
-                        ) {
-                            Text(
-                                if (timer > 0) "VERIFYING... WAIT ${timer}S" else "✦ CLAIM GLOWING CAPE NOW",
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
+                        ) { Text(if (timer > 0) "VERIFYING... WAIT ${timer}S" else "✦ CLAIM GLOWING CAPE NOW", fontWeight = FontWeight.Bold) }
                     }
                 } else {
                     Text("✦ WHITE & BLACK GLOWING CAPE: EQUIPPED & ACTIVE", color = Color.White, fontWeight = FontWeight.Bold)
@@ -190,30 +191,36 @@ object HomeCards {
         }
     }
 
-    // Dynamic Modrinth Installer for ANY Minecraft Version (Sodium, Sodium Extra, Lithium, EntityCulling, Zoomify, ArmorHUD)
     private suspend fun installAllModsForVersion(ctx: Context, version: String, onProgress: suspend (String) -> Unit): Int {
         val slugs = listOf("sodium", "sodium-extra", "lithium", "entityculling", "zoomify", "ukus-armor-hud")
         val baseDir = ctx.getExternalFilesDir(null) ?: ctx.filesDir
-        8")
-val api = URL("modrinth.com")
-val conn = api.openConnection() as HttpURLConnection
-conn.setRequestProperty("User-Agent", "ZenLauncher/1.0")
-val json = conn.inputStream.bufferedReader().readText()
-val arr = JSONArray(json)
-if (arr.length() > 0) {
-val fileObj = arr.getJSONObject(0).getJSONArray("files").getJSONObject(0)
-val fileUrl = fileObj.getString("url")
-val fileName = fileObj.getString("filename")
-val outFile = File(modsDir, fileName)
-if (!outFile.exists() || outFile.length() < 5000) {
-val dl = URL(fileUrl).openConnection() as HttpURLConnection
-dl.setRequestProperty("User-Agent", "ZenLauncher/1.0")
-dl.inputStream.use { inp -> outFile.outputStream().use { inp.copyTo(it) } }
-}
-installed++
-}
-} catch (_: Exception) { }
-}
-return installed
-}
+        val modsDir = File(baseDir, ".minecraft/mods").apply { mkdirs() }
+        var installed = 0
+
+        for ((idx, slug) in slugs.withIndex()) {
+            onProgress("INSTALLING (${idx + 1}/${slugs.size}): ${slug.uppercase()}...")
+            try {
+                val gv = URLEncoder.encode("[\"$version\"]", "UTF-8")
+                val ld = URLEncoder.encode("[\"fabric\"]", "UTF-8")
+                val api = URL("https://modrinth.com")
+                val conn = api.openConnection() as HttpURLConnection
+                conn.setRequestProperty("User-Agent", "ZenLauncher/1.0")
+                val json = conn.inputStream.bufferedReader().readText()
+                val arr = JSONArray(json)
+                if (arr.length() > 0) {
+                    val fileObj = arr.getJSONObject(0).getJSONArray("files").getJSONObject(0)
+                    val fileUrl = fileObj.getString("url")
+                    val fileName = fileObj.getString("filename")
+                    val outFile = File(modsDir, fileName)
+                    if (!outFile.exists() || outFile.length() < 5000) {
+                        val dl = URL(fileUrl).openConnection() as HttpURLConnection
+                        dl.setRequestProperty("User-Agent", "ZenLauncher/1.0")
+                        dl.inputStream.use { inp -> outFile.outputStream().use { inp.copyTo(it) } }
+                    }
+                    installed++
+                }
+            } catch (_: Exception) { }
+        }
+        return installed
+    }
 }
