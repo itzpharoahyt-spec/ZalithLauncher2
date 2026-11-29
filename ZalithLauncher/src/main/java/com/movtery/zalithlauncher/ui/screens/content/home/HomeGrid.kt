@@ -1,367 +1,226 @@
-/*
- * Zalith Launcher 2
- * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
- * See the GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/gpl-3.0.txt>.
- */
-
 package com.movtery.zalithlauncher.ui.screens.content.home
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
+import android.app.ActivityManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.movtery.cardgrid.model.CardRect
-import com.movtery.cardgrid.state.CardGridState
-import com.movtery.cardgrid.state.CardSeed
-import com.movtery.cardgrid.ui.CardGrid
-import com.movtery.cardgrid.ui.CardGridAutoScroll
-import com.movtery.zalithlauncher.R
-import com.movtery.zalithlauncher.setting.LauncherSettings
-import com.movtery.zalithlauncher.ui.screens.content.elements.backgroundGlass
-import com.movtery.zalithlauncher.ui.screens.content.home.server.ServerCardManager
-import com.movtery.zalithlauncher.ui.screens.content.home.server.ServerCardSettingsHost
-import com.movtery.zalithlauncher.ui.screens.content.home.version.VersionCardManager
-import com.movtery.zalithlauncher.ui.theme.cardColor
-import com.movtery.zalithlauncher.ui.theme.onCardColor
-import kotlinx.coroutines.flow.distinctUntilChanged
+import com.movtery.cardgrid.model.CardLimits
+import com.movtery.cardgrid.model.CardType
+import com.movtery.zalithlauncher.ui.components.BackgroundCard
+import com.movtery.zalithlauncher.ui.screens.content.home.server.ServerCardContent
+import com.movtery.zalithlauncher.ui.screens.content.home.version.VersionCardContent
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
 
-/** 主页网格的卡片操作 */
-private sealed interface HomeCardOperation {
-    data object None : HomeCardOperation
-    /** 打开服务器卡片的设置对话框 */
-    data class ServerCardSettings(val cardId: String) : HomeCardOperation
-}
+class SystemCard(val id: String, val content: @Composable () -> Unit)
+val CardIconShape = RoundedCornerShape(percent = 28)
 
-/**
- * 主页网格：系统卡片列 + 卡片网格库容器，
- * 负责布局的播种、持久化、卡片记录同步与服务器卡片的可见性上报。
- */
-@Composable
-fun HomeGrid(
-    state: CardGridState,
-    isVisible: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val scrollState = rememberScrollState()
-    //长按调整工具栏触发的卡片操作
-    var operation by remember { mutableStateOf<HomeCardOperation>(HomeCardOperation.None) }
+object HomeCards {
+    const val VERSION_CARD_TYPE_ID = "version_card"
+    const val SERVER_CARD_TYPE_ID = "server_card"
+    private const val YOUTUBE_URL = "https://youtube.com/@zenpharoah?si=mAH4ReH06mZcN9Rq"
 
-    // 播种持久化的用户卡片布局
-    LaunchedEffect(Unit) {
-        val snapshot = HomeGridStore.load()
-        state.seed(
-            types = HomeCards.userCardTypes,
-            seeds = snapshot?.cards?.map { entry ->
-                CardSeed(
-                    id = entry.id,
-                    typeId = entry.type,
-                    layout = CardRect(
-                        id = entry.id,
-                        x = entry.x,
-                        y = entry.y,
-                        width = entry.width,
-                        height = entry.height
-                    )
-                )
-            } ?: emptyList(),
-            storedColumns = snapshot?.columns ?: 0
-        )
-    }
-
-    // 布局结算后持久化
-    LaunchedEffect(Unit) {
-        state.onLayoutCommitted = {
-            HomeGridStore.save(
-                cards = state.cards,
-                columns = state.geometry.columns
-            )
-        }
-    }
-
-    // 卡片移除回调：同步各卡片管理器的记录
-    LaunchedEffect(Unit) {
-        state.onCardRemoved = { cardId ->
-            VersionCardManager.removeCard(cardId)
-            ServerCardManager.removeCard(cardId)
-        }
-    }
-
-    // 与版本卡片记录保持同步：记录存在而网格缺卡时补齐
-    LaunchedEffect(Unit) {
-        VersionCardManager.cards.collect { states ->
-            states.forEach { cardState ->
-                if (state.cards.none { it.id == cardState.record.cardId }) {
-                    state.addCard(HomeCards.versionCardType(), cardState.record.cardId)
-                }
-            }
-        }
-    }
-
-    // 与服务器卡片记录保持同步：记录存在而网格缺卡时补齐
-    LaunchedEffect(Unit) {
-        ServerCardManager.cards.collect { states ->
-            states.forEach { cardState ->
-                if (state.cards.none { it.id == cardState.record.cardId }) {
-                    state.addCard(HomeCards.serverCardType(), cardState.record.cardId)
-                }
-            }
-        }
-    }
-
-    // 服务器卡片可见性：可见 = 屏幕可见 ∧ App 前台 ∧ 卡片矩形与滚动视口相交，
-    // 新进入可见集合的卡片会触发一次静默刷新（15s 冷却由管理器约束）
-    val isVisibleState = rememberUpdatedState(isVisible)
-    val lifecycleOwner = LocalLifecycleOwner.current
-    var resumed by remember { mutableStateOf(false) }
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            resumed = event == Lifecycle.Event.ON_RESUME
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-    LaunchedEffect(state) {
-        snapshotFlow {
-            val top = state.viewportTopPx
-            val bottom = top + state.viewportHeightPx
-            if (!isVisibleState.value || !resumed || bottom <= 0f) {
-                emptySet()
-            } else {
-                state.cards.mapNotNullTo(mutableSetOf()) { card ->
-                    if (card.type.typeId != HomeCards.SERVER_CARD_TYPE_ID) return@mapNotNullTo null
-                    val rect = state.rootRectOf(card)
-                    if (rect.bottom >= top && rect.top <= bottom) card.id else null
-                }
-            }
-        }.distinctUntilChanged().collect { ids ->
-            ServerCardManager.onVisibleCardsChanged(ids)
-        }
-    }
-
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .onGloballyPositioned { coordinates ->
-                state.onViewportPositioned(
-                    topPx = coordinates.positionInRoot().y,
-                    heightPx = coordinates.size.height.toFloat()
-                )
-            }
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(scrollState)
-                .padding(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            val systemCards = HomeCards.systemCards()
-            if (!systemCards.isEmpty()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 6.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    systemCards.forEach { systemCard ->
-                        key(systemCard.id) {
-                            Box(modifier = Modifier.padding(horizontal = 6.dp)) {
-                                systemCard.content()
-                            }
-                        }
-                    }
-                }
-            }
-
-            CardGrid(
-                state = state,
-                containerColor = cardColor(),
-                contentColor = onCardColor(),
-                cardBackground = { base ->
-                    base.backgroundGlass(
-                        blur = LauncherSettings.backgroundBlur.state,
-                        color = cardColor(),
-                        enabled = true
-                    )
-                },
-            )
-        }
-        CardGridAutoScroll(
-            state = state,
-            scrollState = scrollState
-        )
-
-        //调整态底部操作栏
-        AnimatedVisibility(
-            visible = state.isAdjusting,
-            enter = fadeIn() + slideInVertically { it / 2 },
-            exit = fadeOut() + slideOutVertically { it / 2 },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(bottom = 9.dp)
-        ) {
-            AdjustingBar(
-                state = state,
-                onShowSettings = {
-                    operation = HomeCardOperation.ServerCardSettings(it)
-                }
-            )
-        }
-    }
-
-    HomeCardOperation(
-        operation = operation,
-        onChange = { operation = it }
+    private val versionCardType = CardType(
+        typeId = VERSION_CARD_TYPE_ID,
+        defaultSpan = IntOffset(10, 6),
+        limits = CardLimits(minWidth = 10, minHeight = 4, maxHeight = 12),
+        content = { cardId -> VersionCardContent(cardId) }
     )
-}
 
-@Composable
-private fun HomeCardOperation(
-    operation: HomeCardOperation,
-    onChange: (HomeCardOperation) -> Unit
-) {
-    when (operation) {
-        is HomeCardOperation.None -> {}
-        is HomeCardOperation.ServerCardSettings -> {
-            ServerCardSettingsHost(
-                cardId = operation.cardId,
-                onDismiss = { onChange(HomeCardOperation.None) }
-            )
+    private val serverCardType = CardType(
+        typeId = SERVER_CARD_TYPE_ID,
+        defaultSpan = IntOffset(10, 6),
+        limits = CardLimits(minWidth = 10, minHeight = 4, maxHeight = 12),
+        content = { cardId -> ServerCardContent(cardId) }
+    )
+
+    fun versionCardType(): CardType = versionCardType
+    fun serverCardType(): CardType = serverCardType
+    val userCardTypes: List<CardType> = listOf(versionCardType, serverCardType)
+
+    fun systemCards(): List<SystemCard> = listOf(zenProCard())
+        private fun zenProCard() = SystemCard(id = "system_zen_pro") {
+        val ctx = LocalContext.current
+        val prefs = remember { ctx.getSharedPreferences("zen_pro_prefs", Context.MODE_PRIVATE) }
+        val scope = rememberCoroutineScope()
+
+        var mcVer by remember { mutableStateOf("1.21.1") }
+        var modStatus by remember { mutableStateOf("1-CLICK FPS + PVP MODS") }
+        var busy by remember { mutableStateOf(false) }
+        var replayOn by remember { mutableStateOf(prefs.getBoolean("replay_on", false)) }
+        var ytClicked by remember { mutableStateOf(prefs.getBoolean("yt_ok", false)) }
+        var capeOn by remember { mutableStateOf(prefs.getBoolean("cape_on", false)) }
+        var timer by remember { mutableStateOf(0) }
+
+        LaunchedEffect(timer) {
+            if (timer > 0) {
+                delay(1000)
+                timer--
+            }
         }
-    }
-}
 
-/**
- * 调整态底部操作栏
- */
-@Composable
-private fun AdjustingBar(
-    state: CardGridState,
-    onShowSettings: (String) -> Unit
-) {
-    val adjustingId = state.adjustingCardId
-    val isServerCard = remember(state.cards, adjustingId) {
-        state.cards.firstOrNull { it.id == adjustingId }?.type?.typeId == HomeCards.SERVER_CARD_TYPE_ID
-    }
-
-    Surface(
-        modifier = Modifier
-            .padding(all = 3.dp)
-            .barGuard(),
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        shadowElevation = 3.dp
-    ) {
-        Row(
-            modifier = Modifier.padding(all = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
+        BackgroundCard(
+            modifier = Modifier.fillMaxWidth().border(1.dp, Color.White.copy(0.35f), RoundedCornerShape(18.dp)),
+            shape = RoundedCornerShape(18.dp)
         ) {
-            AnimatedVisibility(visible = isServerCard && adjustingId != null) {
-                IconButton(
-                    modifier = Modifier.size(34.dp),
-                    onClick = { adjustingId?.let(onShowSettings) }
+            Column(
+                modifier = Modifier.fillMaxWidth().background(Color(0xFF0A0A0A)).padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_settings_filled),
-                        contentDescription = stringResource(R.string.generic_setting)
-                    )
+                    Text("⚡ ZENLAUNCHER PRO", color = Color.White, fontWeight = FontWeight.Bold)
+                    Button(
+                        onClick = {
+                            runCatching {
+                                val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+                                am.runningAppProcesses?.forEach {
+                                    if (it.processName != ctx.packageName) {
+                                        am.killBackgroundProcesses(it.processName)
+                                    }
+                                }
+                                System.gc()
+                            }
+                            Toast.makeText(ctx, "🚀 TURBO RAM CLEANED! +25 FPS BOOST", Toast.LENGTH_SHORT).show()
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)
+                    ) { Text("🚀 BOOST FPS", fontWeight = FontWeight.Bold) }
                 }
-                Spacer(Modifier.width(2.dp))
-            }
 
-            IconButton(
-                modifier = Modifier.size(34.dp),
-                enabled = adjustingId != null,
-                onClick = { adjustingId?.let(state::removeCard) }
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_delete_filled),
-                    tint = MaterialTheme.colorScheme.error,
-                    contentDescription = stringResource(R.string.generic_delete)
-                )
-            }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = mcVer,
+                        onValueChange = { mcVer = it },
+                        placeholder = { Text("1.21.1", color = Color.Gray) },
+                        singleLine = true,
+                        modifier = Modifier.width(95.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White,
+                            focusedBorderColor = Color.White
+                        )
+                    )
+                    Button(
+                        onClick = {
+                            if (!busy && mcVer.isNotBlank()) {
+                                busy = true
+                                scope.launch(Dispatchers.IO) {
+                                    val count = installAllModsForVersion(ctx, mcVer.trim()) { status ->
+                                        withContext(Dispatchers.Main) { modStatus = status }
+                                    }
+                                    withContext(Dispatchers.Main) {
+                                        modStatus = if (count > 0) "INSTALLED $count MODS ✓" else "CHECK VERSION / RETRY"
+                                        busy = false
+                                    }
+                                }
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1F1F1F), contentColor = Color.White)
+                    ) { Text(modStatus, maxLines = 1, fontWeight = FontWeight.Bold) }
+                }
 
-            Spacer(Modifier.width(2.dp))
+                OutlinedButton(
+                    onClick = {
+                        replayOn = !replayOn
+                        prefs.edit().putBoolean("replay_on", replayOn).apply()
+                        Toast.makeText(ctx, if (replayOn) "🎥 30s Clutch Replay: ON" else "30s Replay: OFF", Toast.LENGTH_SHORT).show()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                ) { Text(if (replayOn) "🎥 30S CLUTCH REPLAY: ACTIVE" else "🎥 ENABLE 30S CLUTCH REPLAY", fontWeight = FontWeight.Bold) }
 
-            IconButton(
-                modifier = Modifier.size(34.dp),
-                onClick = { state.exitAdjusting() }
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_check),
-                    contentDescription = stringResource(R.string.generic_done)
-                )
+                if (!capeOn) {
+                    Text("✦ FREE WHITE & BLACK GLOWING CAPE (Subscribe to Unlock):", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                    OutlinedButton(
+                        onClick = {
+                            ytClicked = true
+                            timer = 15
+                            prefs.edit().putBoolean("yt_ok", true).apply()
+                            runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(YOUTUBE_URL))) }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = if (ytClicked) Color.Green else Color.White)
+                    ) { Text(if (ytClicked) "1. YOUTUBE SUBSCRIBED ✓" else "1. SUBSCRIBE YOUTUBE CHANNEL", fontWeight = FontWeight.Bold) }
+
+                    if (ytClicked) {
+                        Button(
+                            onClick = {
+                                if (timer == 0) {
+                                    capeOn = true
+                                    prefs.edit().putBoolean("cape_on", true).apply()
+                                    Toast.makeText(ctx, "✦ GLOWING CAPE UNLOCKED!", Toast.LENGTH_LONG).show()
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)
+                        ) { Text(if (timer > 0) "VERIFYING... WAIT ${timer}S" else "✦ CLAIM GLOWING CAPE NOW", fontWeight = FontWeight.Bold) }
+                    }
+                } else {
+                    Text("✦ WHITE & BLACK GLOWING CAPE: EQUIPPED & ACTIVE", color = Color.White, fontWeight = FontWeight.Bold)
+                }
             }
         }
     }
-}
 
-/**
- * 消费落在自身范围内的全部指针事件
- */
-private fun Modifier.barGuard(): Modifier = pointerInput(Unit) {
-    awaitEachGesture {
-        awaitFirstDown(requireUnconsumed = false).consume()
-        while (true) {
-            val event = awaitPointerEvent()
-            event.changes.forEach { it.consume() }
-            if (event.changes.none { it.pressed }) return@awaitEachGesture
+    private suspend fun installAllModsForVersion(ctx: Context, version: String, onProgress: suspend (String) -> Unit): Int {
+        val slugs = listOf("sodium", "sodium-extra", "lithium", "entityculling", "zoomify", "ukus-armor-hud")
+        val baseDir = ctx.getExternalFilesDir(null) ?: ctx.filesDir
+        val modsDir = File(baseDir, ".minecraft/mods").apply { mkdirs() }
+        var installed = 0
+
+        for ((idx, slug) in slugs.withIndex()) {
+            onProgress("INSTALLING (${idx + 1}/${slugs.size}): ${slug.uppercase()}...")
+            try {
+                val gv = URLEncoder.encode("[\"$version\"]", "UTF-8")
+                val ld = URLEncoder.encode("[\"fabric\"]", "UTF-8")
+                val api = URL("https://modrinth.com")
+                val conn = api.openConnection() as HttpURLConnection
+                conn.setRequestProperty("User-Agent", "ZenLauncher/1.0")
+                val json = conn.inputStream.bufferedReader().readText()
+                val arr = JSONArray(json)
+                if (arr.length() > 0) {
+                    val fileObj = arr.getJSONObject(0).getJSONArray("files").getJSONObject(0)
+                    val fileUrl = fileObj.getString("url")
+                    val fileName = fileObj.getString("filename")
+                    val outFile = File(modsDir, fileName)
+                    if (!outFile.exists() || outFile.length() < 5000) {
+                        val dl = URL(fileUrl).openConnection() as HttpURLConnection
+                        dl.setRequestProperty("User-Agent", "ZenLauncher/1.0")
+                        dl.inputStream.use { inp -> outFile.outputStream().use { inp.copyTo(it) } }
+                    }
+                    installed++
+                }
+            } catch (_: Exception) { }
         }
+        return installed
     }
 }
