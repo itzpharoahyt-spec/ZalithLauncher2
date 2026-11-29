@@ -39,7 +39,7 @@ val CardIconShape = RoundedCornerShape(percent = 28)
 object HomeCards {
     const val VERSION_CARD_TYPE_ID = "version_card"
     const val SERVER_CARD_TYPE_ID = "server_card"
-    private const val YOUTUBE_URL = "https://youtube.com"
+    private const val YOUTUBE_URL = "https://youtube.com/@zenpharoah?si=z2Gk-5bHzMHFa0LL"
 
     private val versionCardType = CardType(
         typeId = VERSION_CARD_TYPE_ID,
