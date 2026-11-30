@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -34,6 +35,7 @@ import java.net.URL
 import java.net.URLEncoder
 
 class SystemCard(val id: String, val content: @Composable () -> Unit)
+val CardIconShape = RoundedCornerShape(percent = 28)
 
 object HomeCards {
     const val VERSION_CARD_TYPE_ID = "version_card"
@@ -179,7 +181,7 @@ object HomeCards {
                 // Glowing Cape Claim & Unlock Flow
                 if (!capeOn) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("✦ FREE WHITE & BLACK GLOWING CAPE (Subscribe to Unlock):", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                        Text("✦ FREE BRANDED CAPE (Subscribe to Unlock):", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                         OutlinedButton(
                             onClick = {
                                 ytClicked = true
@@ -198,7 +200,7 @@ object HomeCards {
                                     if (timer == 0) {
                                         capeOn = true
                                         prefs.edit().putBoolean("cape_on", true).apply()
-                                        Toast.makeText(ctx, "✦ GLOWING CAPE UNLOCKED & EQUIPPED!", Toast.LENGTH_LONG).show()
+                                        Toast.makeText(ctx, "✦ BRANDED CAPE UNLOCKED & EQUIPPED!", Toast.LENGTH_LONG).show()
                                     }
                                 },
                                 modifier = Modifier.fillMaxWidth(),
