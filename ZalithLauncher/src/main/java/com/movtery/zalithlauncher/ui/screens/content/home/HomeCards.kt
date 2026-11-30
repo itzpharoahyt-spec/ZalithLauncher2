@@ -34,12 +34,16 @@ import java.net.URL
 import java.net.URLEncoder
 
 class SystemCard(val id: String, val content: @Composable () -> Unit)
-val CardIconShape = RoundedCornerShape(percent = 28)
 
 object HomeCards {
     const val VERSION_CARD_TYPE_ID = "version_card"
     const val SERVER_CARD_TYPE_ID = "server_card"
     private const val YOUTUBE_URL = "https://youtube.com/@zenpharoah?si=z2Gk-5bHzMHFa0LL"
+
+    // Midnight Carbon & Neon Acid Green Palette
+    private val AcidGreen = Color(0xFF00FF66)
+    private val OledBlack = Color(0xFF050505)
+    private val CardBg = Color(0xFF111111)
 
     private val versionCardType = CardType(
         typeId = VERSION_CARD_TYPE_ID,
@@ -60,12 +64,13 @@ object HomeCards {
     val userCardTypes: List<CardType> = listOf(versionCardType, serverCardType)
 
     fun systemCards(): List<SystemCard> = listOf(zenProCard())
-        private fun zenProCard() = SystemCard(id = "system_zen_pro") {
+
+    private fun zenProCard() = SystemCard(id = "system_zen_pro") {
         val ctx = LocalContext.current
         val prefs = remember { ctx.getSharedPreferences("zen_pro_prefs", Context.MODE_PRIVATE) }
         val scope = rememberCoroutineScope()
 
-        var mcVer by remember { mutableStateOf("1.21.1") }
+        var mcVer by remember { mutableStateOf("1.20.1") }
         var modStatus by remember { mutableStateOf("1-CLICK FPS + PVP MODS") }
         var busy by remember { mutableStateOf(false) }
         var replayOn by remember { mutableStateOf(prefs.getBoolean("replay_on", false)) }
@@ -81,19 +86,25 @@ object HomeCards {
         }
 
         BackgroundCard(
-            modifier = Modifier.fillMaxWidth().border(1.dp, Color.White.copy(0.35f), RoundedCornerShape(18.dp)),
-            shape = RoundedCornerShape(18.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.dp, AcidGreen.copy(0.4f), RoundedCornerShape(16.dp)),
+            shape = RoundedCornerShape(16.dp)
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().background(Color(0xFF0A0A0A)).padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(OledBlack)
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                // Header & Turbo FPS Boost
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("⚡ ZENLAUNCHER PRO", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("⚡ ZENLAUNCHER PRO", color = AcidGreen, fontWeight = FontWeight.Bold)
                     Button(
                         onClick = {
                             runCatching {
@@ -105,12 +116,14 @@ object HomeCards {
                                 }
                                 System.gc()
                             }
-                            Toast.makeText(ctx, "🚀 TURBO RAM CLEANED! +25 FPS BOOST", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(ctx, "🚀 TURBO RAM CLEANED! +25 FPS BOOST ACTIVE", Toast.LENGTH_SHORT).show()
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)
+                        colors = ButtonDefaults.buttonColors(containerColor = AcidGreen, contentColor = Color.Black),
+                        shape = RoundedCornerShape(8.dp)
                     ) { Text("🚀 BOOST FPS", fontWeight = FontWeight.Bold) }
                 }
 
+                // Version Input & Background 1-Click Mods Downloader
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -119,13 +132,14 @@ object HomeCards {
                     OutlinedTextField(
                         value = mcVer,
                         onValueChange = { mcVer = it },
-                        placeholder = { Text("1.21.1", color = Color.Gray) },
+                        placeholder = { Text("1.20.1", color = Color.Gray) },
                         singleLine = true,
                         modifier = Modifier.width(95.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = Color.White,
                             unfocusedTextColor = Color.White,
-                            focusedBorderColor = Color.White
+                            focusedBorderColor = AcidGreen,
+                            unfocusedBorderColor = Color.DarkGray
                         )
                     )
                     Button(
@@ -144,10 +158,12 @@ object HomeCards {
                             }
                         },
                         modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1F1F1F), contentColor = Color.White)
+                        colors = ButtonDefaults.buttonColors(containerColor = CardBg, contentColor = AcidGreen),
+                        shape = RoundedCornerShape(8.dp)
                     ) { Text(modStatus, maxLines = 1, fontWeight = FontWeight.Bold) }
                 }
 
+                // 30S Replay Toggle
                 OutlinedButton(
                     onClick = {
                         replayOn = !replayOn
@@ -155,44 +171,58 @@ object HomeCards {
                         Toast.makeText(ctx, if (replayOn) "🎥 30s Clutch Replay: ON" else "30s Replay: OFF", Toast.LENGTH_SHORT).show()
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                    border = BorderStroke(1.dp, if (replayOn) AcidGreen else Color.DarkGray),
+                    shape = RoundedCornerShape(8.dp)
                 ) { Text(if (replayOn) "🎥 30S CLUTCH REPLAY: ACTIVE" else "🎥 ENABLE 30S CLUTCH REPLAY", fontWeight = FontWeight.Bold) }
 
+                // Glowing Cape Claim & Unlock Flow
                 if (!capeOn) {
-                    Text("✦ FREE WHITE & BLACK GLOWING CAPE (Subscribe to Unlock):", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
-                    OutlinedButton(
-                        onClick = {
-                            ytClicked = true
-                            timer = 15
-                            prefs.edit().putBoolean("yt_ok", true).apply()
-                            runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(YOUTUBE_URL))) }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = if (ytClicked) Color.Green else Color.White)
-                    ) { Text(if (ytClicked) "1. YOUTUBE SUBSCRIBED ✓" else "1. SUBSCRIBE YOUTUBE CHANNEL", fontWeight = FontWeight.Bold) }
-
-                    if (ytClicked) {
-                        Button(
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("✦ FREE WHITE & BLACK GLOWING CAPE (Subscribe to Unlock):", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                        OutlinedButton(
                             onClick = {
-                                if (timer == 0) {
-                                    capeOn = true
-                                    prefs.edit().putBoolean("cape_on", true).apply()
-                                    Toast.makeText(ctx, "✦ GLOWING CAPE UNLOCKED!", Toast.LENGTH_LONG).show()
-                                }
+                                ytClicked = true
+                                timer = 15
+                                prefs.edit().putBoolean("yt_ok", true).apply()
+                                runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(YOUTUBE_URL))) }
                             },
                             modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)
-                        ) { Text(if (timer > 0) "VERIFYING... WAIT ${timer}S" else "✦ CLAIM GLOWING CAPE NOW", fontWeight = FontWeight.Bold) }
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = if (ytClicked) AcidGreen else Color.White),
+                            shape = RoundedCornerShape(8.dp)
+                        ) { Text(if (ytClicked) "1. YOUTUBE SUBSCRIBED ✓" else "1. SUBSCRIBE YOUTUBE CHANNEL", fontWeight = FontWeight.Bold) }
+
+                        if (ytClicked) {
+                            Button(
+                                onClick = {
+                                    if (timer == 0) {
+                                        capeOn = true
+                                        prefs.edit().putBoolean("cape_on", true).apply()
+                                        Toast.makeText(ctx, "✦ GLOWING CAPE UNLOCKED & EQUIPPED!", Toast.LENGTH_LONG).show()
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(containerColor = AcidGreen, contentColor = Color.Black),
+                                shape = RoundedCornerShape(8.dp)
+                            ) { Text(if (timer > 0) "VERIFYING... WAIT ${timer}S" else "✦ CLAIM GLOWING CAPE NOW", fontWeight = FontWeight.Bold) }
+                        }
                     }
                 } else {
-                    Text("✦ WHITE & BLACK GLOWING CAPE: EQUIPPED & ACTIVE", color = Color.White, fontWeight = FontWeight.Bold)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(CardBg, RoundedCornerShape(8.dp))
+                            .padding(12.dp)
+                    ) {
+                        Text("✦ WHITE & BLACK GLOWING CAPE: EQUIPPED & ACTIVE", color = AcidGreen, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
     }
 
     private suspend fun installAllModsForVersion(ctx: Context, version: String, onProgress: suspend (String) -> Unit): Int {
-        val slugs = listOf("sodium", "sodium-extra", "lithium", "entityculling", "zoomify", "ukus-armor-hud")
+        val slugs = listOf("sodium", "lithium", "wavey-capes")
         val baseDir = ctx.getExternalFilesDir(null) ?: ctx.filesDir
         val modsDir = File(baseDir, ".minecraft/mods").apply { mkdirs() }
         var installed = 0
@@ -202,9 +232,9 @@ object HomeCards {
             try {
                 val gv = URLEncoder.encode("[\"$version\"]", "UTF-8")
                 val ld = URLEncoder.encode("[\"fabric\"]", "UTF-8")
-                val api = URL("https://modrinth.com")
-                val conn = api.openConnection() as HttpURLConnection
-                conn.setRequestProperty("User-Agent", "ZenLauncher/1.0")
+                val urlStr = "https://api.modrinth.com/v2/project/$slug/version?game_versions=$gv&loaders=$ld"
+                val conn = URL(urlStr).openConnection() as HttpURLConnection
+                conn.setRequestProperty("User-Agent", "ZenLauncher/1.0 (contact@zenpharoah.com)")
                 val json = conn.inputStream.bufferedReader().readText()
                 val arr = JSONArray(json)
                 if (arr.length() > 0) {
