@@ -2618,23 +2618,16 @@
     <!-- Line under the launcher name on the About page; %s is the version number -->
     <string name="about_launcher_version">Launcher Version: %s</string>
     <!-- Name of the launcher author shown as an item title on the About page -->
-    <string name="about_launcher_author_movtery_title">MovTery</string>
-    <!-- Description under the author name on the About page; %s is the launcher name -->
-    <string name="about_launcher_author_movtery_text">Author of %s</string>
+    
     <!-- Button on the About page opening the project website -->
-    <string name="about_launcher_project_link">Project Link</string>
-    <!-- Button on the About page opening the sponsorship page; also the title of the sponsorship dialog -->
-    <string name="about_sponsor">Sponsorship Support</string>
-    <!-- Item title on the About page opening the monthly sponsors dialog -->
-    <string name="about_sponsors_title">Launcher Sponsors</string>
-    <!-- Description of the sponsors item on the About page and the monthly sponsors dialog; %s is the hardcoded launcher name -->
-    <string name="about_sponsors_summary">Thanks to all the sponsors who support %s</string>
-    <!-- Title of the monthly sponsors dialog -->
-    <string name="sponsors_dialog_title">Sponsors of This Month</string>
+  
+  
+  
+    
     <!-- Shown in the sponsors dialog when there is no data to display -->
-    <string name="sponsors_empty">No data available</string>
+
     <!-- Title of the last month sponsors settlement dialog -->
-    <string name="sponsors_last_month_title">Last Month\'s Sponsors</string>
+    
     <!-- Summary of the last month sponsors settlement dialog; %s is the hardcoded launcher name -->
     <string name="sponsors_last_month_summary">Here are the sponsors who supported %s last month. Thanks for all your support!</string>
     <!-- Section title of the acknowledgements list on the About page -->
