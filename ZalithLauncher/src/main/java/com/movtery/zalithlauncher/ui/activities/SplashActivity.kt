@@ -128,7 +128,7 @@ class SplashActivity : BaseAppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
+        
         super.onCreate(savedInstanceState)
 
         initUnpackItems()
