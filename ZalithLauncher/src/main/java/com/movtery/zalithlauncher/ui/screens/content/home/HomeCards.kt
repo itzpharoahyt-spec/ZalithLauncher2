@@ -198,7 +198,17 @@ object HomeCards {
                             Button(
                                 onClick = {
                                     if (timer == 0) {
-                                        capeOn = true
+                                        capeOn = true 
+                                        if (timer == 0) {
+    capeOn = true
+    
+    // 👈 YEH WALI LINE ADD KARI HAI:
+    CapeManager.setSubscriptionStatus(ctx, true)
+    
+    prefs.edit().putBoolean("cape_on", true).apply()
+    Toast.makeText(ctx, "✨ BRANDED CAPE UNLOCKED & EQUIPPED!", Toast.LENGTH_SHORT).show()
+                                        }
+                                        
                                         prefs.edit().putBoolean("cape_on", true).apply()
                                         Toast.makeText(ctx, "✦ BRANDED CAPE UNLOCKED & EQUIPPED!", Toast.LENGTH_LONG).show()
                                     }
