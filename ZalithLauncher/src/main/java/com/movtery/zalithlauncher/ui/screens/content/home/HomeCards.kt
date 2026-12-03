@@ -195,30 +195,26 @@ object HomeCards {
                         ) { Text(if (ytClicked) "1. YOUTUBE SUBSCRIBED ✓" else "1. SUBSCRIBE YOUTUBE CHANNEL", fontWeight = FontWeight.Bold) }
 
                         if (ytClicked) {
-                            Button(
-                                onClick = {
-                                    if (timer == 0) {
-                                        capeOn = true 
-                                        if (timer == 0) {
-    capeOn = true
-    
-    // 👈 YEH WALI LINE ADD KARI HAI:
-    CapeManager.setSubscriptionStatus(ctx, true)
-    
-    prefs.edit().putBoolean("cape_on", true).apply()
-    Toast.makeText(ctx, "✨ BRANDED CAPE UNLOCKED & EQUIPPED!", Toast.LENGTH_SHORT).show()
-                                        }
-                                        
-                                        prefs.edit().putBoolean("cape_on", true).apply()
-                                        Toast.makeText(ctx, "✦ BRANDED CAPE UNLOCKED & EQUIPPED!", Toast.LENGTH_LONG).show()
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = ButtonDefaults.buttonColors(containerColor = AcidGreen, contentColor = Color.Black),
-                                shape = RoundedCornerShape(8.dp)
-                            ) { Text(if (timer > 0) "VERIFYING... WAIT ${timer}S" else "✦ CLAIM GLOWING CAPE NOW", fontWeight = FontWeight.Bold) }
+    Button(
+        onClick = {
+            if (timer == 0) {
+                capeOn = true
+                CapeManager.setSubscriptionStatus(ctx, true)
+                prefs.edit().putBoolean("cape_on", true).apply()
+                Toast.makeText(ctx, "✨ BRANDED CAPE UNLOCKED & EQUIPPED!", Toast.LENGTH_SHORT).show()
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = CardBg,
+            contentColor = Acidgreen
+        ),
+        shape = RoundedCornerShape(8.dp)
+    ) {
+        Text("✨ BRANDED CAPE UNLOCKED & EQUIPPED!", fontWeight = FontWeight.Bold)
+    }
                         }
-                    }
+                        
                 } else {
                     Box(
                         modifier = Modifier
