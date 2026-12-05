@@ -22,7 +22,7 @@ object CapeManager {
     // Cape texture path dene ke liye
     fun getActiveCapeTexture(context: Context): String? {
         return if (isUserSubscribed(context)) {
-            "assets/capes/zen_branded_cape.png"
+            "assets/capes/zen_cape.png"
         } else {
             null
         }
