@@ -583,7 +583,21 @@ fun GameScreen(
     getAccountName: () -> String?,
     eventViewModel: EventViewModel,
     gamepadViewModel: GamepadViewModel,
+) {@Composable
+fun GameScreen(
+    version: Version,
+    // ... baki parameters
 ) {
+    val context = LocalContext.current
+
+    LaunchedEffect(Unit) {
+        if (CapeManager.isUserSubscribed(context)) {
+            // Yahan cape render / texture load trigger hoga
+        }
+    }
+
+    // Baaki ka jo bhi existing UI code hai, wo iske niche rahega...
+    
     val context = LocalContext.current
     val viewModel = rememberGameViewModel(version) { mode ->
         eventViewModel.sendEvent(EventViewModel.Event.Game.SwitchIme(mode))
