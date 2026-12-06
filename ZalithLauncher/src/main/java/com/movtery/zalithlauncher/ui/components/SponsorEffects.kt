@@ -41,10 +41,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
@@ -53,26 +51,18 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.imageResource
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.sponsor.SponsorPlanEffect
 import com.movtery.zalithlauncher.ui.theme.festivals.FramePacer
 import kotlinx.coroutines.isActive
 import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.roundToInt
-import kotlin.math.sin
-import kotlin.math.sqrt
-import kotlin.random.Random
 
 private const val NANOS_PER_SECOND = 1_000_000_000f
 private const val TAU = (PI * 2.0).toFloat()
@@ -80,8 +70,6 @@ private const val TAU = (PI * 2.0).toFloat()
 private val LAPIS_FLOW = Color(0xFFADEBFF)
 private val HAT_FLOW = Color(0xFFFFD18A)
 private val TOKEN_FLOW = Color(0xFFFFEDB0)
-private val SOFT_WHITE = Color(0xFFFFFDF4)
-private val FEATHER_WHITE = Color(0xFFFFF9EA)
 
 class SponsorEffectClock internal constructor(
     internal val elapsedNanos: State<Long>
@@ -126,19 +114,19 @@ private fun sponsorEffectPalette(effect: SponsorPlanEffect): SponsorEffectPalett
             baseStart = if (isDark) Color(0xFF87343E) else Color(0xFFA83E45),
             baseEnd = if (isDark) Color(0xFF481E32) else Color(0xFF702A39),
             flowPrimary = HAT_FLOW,
-            particle = FEATHER_WHITE
+            particle = Color(0xFFFFF9EA)
         )
         SponsorPlanEffect.GOLDEN_TOKEN -> SponsorEffectPalette(
             baseStart = if (isDark) Color(0xFF725A40) else Color(0xFFC7A567),
             baseEnd = if (isDark) Color(0xFF3F3540) else Color(0xFF917344),
             flowPrimary = TOKEN_FLOW,
-            particle = SOFT_WHITE
+            particle = Color(0xFFFFFDF4)
         )
         SponsorPlanEffect.EMERALD -> SponsorEffectPalette(
             baseStart = if (isDark) Color(0xFF26775C) else Color(0xFF379B73),
             baseEnd = if (isDark) Color(0xFF123E37) else Color(0xFF175B45),
             flowPrimary = Color(0xFFB4F4D4),
-            particle = SOFT_WHITE
+            particle = Color(0xFFFFFDF4)
         )
     }
 }
@@ -249,14 +237,9 @@ fun SponsorEffectBox(
             SponsorTextEnv(contentColor, outsideColor, null, null, boxCoordinates)
         } else {
             with(localDensity) {
-                val cardPath = createBackgroundPath(
-                    effect = effect,
-                    width = boxSize.width.toFloat(),
-                    height = boxSize.height.toFloat(),
-                    cornerRadius = 18.dp.toPx(),
-                    biteRadius = 40.dp.toPx(),
-                    seed = seed
-                )
+                val cardPath = Path().apply {
+                    addRoundRect(RoundRect(0f, 0f, boxSize.width.toFloat(), boxSize.height.toFloat(), 18.dp.toPx(), 18.dp.toPx()))
+                }
                 val rectPath = Path().apply {
                     addRect(Rect(0f, 0f, boxSize.width.toFloat(), boxSize.height.toFloat()))
                 }
@@ -267,21 +250,6 @@ fun SponsorEffectBox(
             }
         }
     }
-    val tokenPainter = if (effect == SponsorPlanEffect.GOLDEN_TOKEN) {
-        painterResource(R.drawable.ic_launcher_foreground)
-    } else {
-        null
-    }
-    val featherImage = if (effect == SponsorPlanEffect.RED_CAT_HAT) {
-        ImageBitmap.imageResource(R.drawable.img_divine_feather)
-    } else {
-        null
-    }
-    val lapisImage = if (effect == SponsorPlanEffect.LAPIS) {
-        ImageBitmap.imageResource(R.drawable.img_lapis_lazuli)
-    } else {
-        null
-    }
 
     CompositionLocalProvider(LocalSponsorTextEnv provides textEnv) {
         Box(
@@ -291,15 +259,9 @@ fun SponsorEffectBox(
                 .drawWithCache {
                     val width = size.width
                     val height = size.height
-                    val phaseOffset = (seed and 0x3FF) * 0.013f
-                    val clipPath = createBackgroundPath(
-                        effect = effect,
-                        width = width,
-                        height = height,
-                        cornerRadius = 18.dp.toPx(),
-                        biteRadius = 40.dp.toPx(),
-                        seed = seed
-                    )
+                    val clipPath = Path().apply {
+                        addRoundRect(RoundRect(0f, 0f, width, height, 18.dp.toPx(), 18.dp.toPx()))
+                    }
                     val backgroundBrush = Brush.linearGradient(
                         colors = listOf(palette.baseStart, palette.baseEnd),
                         start = Offset.Zero,
@@ -307,7 +269,6 @@ fun SponsorEffectBox(
                     )
 
                     onDrawBehind {
-                        val time = clock.elapsedNanos.value / NANOS_PER_SECOND + phaseOffset
                         clipPath(clipPath) {
                             drawRect(brush = backgroundBrush)
                         }
@@ -316,60 +277,6 @@ fun SponsorEffectBox(
             contentAlignment = Alignment.Center
         ) {
             content()
-        }
-    }
-}
-
-private fun createBackgroundPath(
-    effect: SponsorPlanEffect,
-    width: Float,
-    height: Float,
-    cornerRadius: Float,
-    biteRadius: Float,
-    seed: Int
-): Path {
-    val rounded = Path().apply {
-        addRoundRect(RoundRect(0f, 0f, width, height, cornerRadius, cornerRadius))
-    }
-    if (effect != SponsorPlanEffect.LAPIS) return rounded
-
-    return Path().apply {
-        op(rounded, createLapisBitePath(biteRadius, seed), PathOperation.Difference)
-    }
-}
-
-private fun createLapisBitePath(biteRadius: Float, seed: Int): Path {
-    val random = Random(seed xor 0xB17E)
-    val mouthRadius = biteRadius * (0.97f + random.nextFloat() * 0.06f)
-    val mouthX = biteRadius * (random.nextFloat() - 0.5f) * 0.04f
-    val mouthY = biteRadius * (random.nextFloat() - 0.5f) * 0.04f
-    val toothCount = 7 + random.nextInt(2)
-    val angleStep = TAU * 0.25f / toothCount
-
-    return Path().apply {
-        addOval(
-            Rect(
-                mouthX - mouthRadius,
-                mouthY - mouthRadius,
-                mouthX + mouthRadius,
-                mouthY + mouthRadius
-            )
-        )
-        repeat(toothCount) { index ->
-            val angle = (index + 0.5f) * angleStep +
-                (random.nextFloat() - 0.5f) * angleStep * 0.20f
-            val toothRadius = biteRadius * (0.075f + random.nextFloat() * 0.035f)
-            val centerDistance = mouthRadius + toothRadius * (0.02f + random.nextFloat() * 0.12f)
-            val toothX = mouthX + cos(angle) * centerDistance
-            val toothY = mouthY + sin(angle) * centerDistance
-            addOval(
-                Rect(
-                    toothX - toothRadius,
-                    toothY - toothRadius,
-                    toothX + toothRadius,
-                    toothY + toothRadius
-                )
-            )
         }
     }
 }
