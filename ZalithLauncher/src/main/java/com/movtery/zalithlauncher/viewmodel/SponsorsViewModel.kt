@@ -744,3 +744,230 @@ private fun SponsorItemsPreview() {
         }
     }
 }
+private const val TAG = "SponsorsVM"
+
+private const val SPONSORS_FILE = "monthly_sponsors.json"
+private const val SPONSORS_API_URL =
+    "https://api.github.com/repos/ZalithLauncher/Zalith-Info/contents/$SPONSORS_FILE"
+
+private val CACHE_TTL = TimeUnit.DAYS.toMillis(1L)
+private const val DISCOUNT_EPSILON = 0.005
+
+sealed interface DataOperation {
+    data object Loading : DataOperation
+    data class Result(val data: MonthlySponsors) : DataOperation
+    data class NoSponsors(val data: MonthlySponsors) : DataOperation
+    data object Empty : DataOperation
+}
+
+private fun toDataOperation(data: MonthlySponsors?): DataOperation = when {
+    data == null -> DataOperation.Empty
+    data.sponsors.isEmpty() -> DataOperation.NoSponsors(data)
+    else -> DataOperation.Result(data)
+}
+
+private fun DataOperation.dataOrNull(): MonthlySponsors? = when (this) {
+    is DataOperation.Result -> data
+    is DataOperation.NoSponsors -> data
+    else -> null
+}
+
+sealed interface SponsorsOperation {
+    data object None : SponsorsOperation
+    data object Show : SponsorsOperation
+    data object LastMonth : SponsorsOperation
+}
+
+@Serializable
+private data class SponsorsCache(
+    @SerialName("fetchTime")
+    val fetchTime: Long,
+    @SerialName("data")
+    val data: MonthlySponsors
+)
+
+class SponsorsViewModel : ViewModel() {
+    private val _data = MutableStateFlow<DataOperation>(DataOperation.Loading)
+    val data = _data.asStateFlow()
+
+    private val _ui = MutableStateFlow<SponsorsOperation>(SponsorsOperation.None)
+    val ui = _ui.asStateFlow()
+
+    private val mutex = Mutex()
+    private var cache: MonthlySponsors? = null
+    private var cacheTime = 0L
+
+    fun loadOnStart(showLastMonth: Boolean) {
+        viewModelScope.launch(Dispatchers.Main) {
+            _data.update { DataOperation.Loading }
+            val newData = toDataOperation(ensureData())
+            _data.update { newData }
+            if (showLastMonth) checkLastMonthReport(newData)
+        }
+    }
+
+    private var refreshJob: Job? = null
+
+    fun refresh() {
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch(Dispatchers.Main) {
+            _data.update { DataOperation.Loading }
+            val newData = toDataOperation(refreshData())
+            _data.update { newData }
+            refreshJob = null
+        }
+    }
+
+    fun openDialog() {
+        _ui.update { SponsorsOperation.Show }
+        if (_data.value is DataOperation.Empty) {
+            refresh()
+        }
+    }
+
+    fun closeDialog() {
+        _ui.update { SponsorsOperation.None }
+    }
+
+    fun closeLastMonthDialog(settledMonth: String) {
+        SponsorPrefs.lastReportMonth = settledMonth
+        _ui.update { SponsorsOperation.None }
+    }
+
+    private fun checkLastMonthReport(operation: DataOperation) {
+        val lastMonth = operation.dataOrNull()?.lastMonth ?: return
+        if (lastMonth.month == SponsorPrefs.lastReportMonth) return
+
+        if (lastMonth.list.isEmpty()) {
+            SponsorPrefs.lastReportMonth = lastMonth.month
+        } else {
+            _ui.update { SponsorsOperation.LastMonth }
+        }
+    }
+
+    private fun isFresh(): Boolean {
+        return System.currentTimeMillis() - cacheTime < CACHE_TTL
+    }
+
+    private suspend fun ensureData(): MonthlySponsors? = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            if (cache == null) readCache()
+            if (cache != null && isFresh()) return@withLock cache
+            fetchAndCache() ?: cache
+        }
+    }
+
+    private suspend fun refreshData(): MonthlySponsors? = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            fetchAndCache() ?: cache
+        }
+    }
+
+    private suspend fun fetchAndCache(): MonthlySponsors? {
+        return fetchRemote()?.let { data ->
+            cache = data
+            cacheTime = System.currentTimeMillis()
+            runCatching {
+                writeCache(data)
+            }.onFailure { e ->
+                Logger.warning(TAG, "Failed to write sponsors cache!", e)
+            }
+            data
+        }
+    }
+
+    private fun readCache() {
+        val file = PathManager.FILE_SPONSORS_CACHE
+        if (!file.isFile) return
+
+        runCatching {
+            GLOBAL_JSON.decodeFromString(SponsorsCache.serializer(), file.readText())
+        }.onSuccess { cached ->
+            cache = cached.data
+            cacheTime = cached.fetchTime
+        }.onFailure { e ->
+            Logger.warning(TAG, "Failed to read sponsors cache!", e)
+        }
+    }
+
+    private fun writeCache(data: MonthlySponsors) {
+        PathManager.FILE_SPONSORS_CACHE.writeText(
+            GLOBAL_JSON.encodeToString(
+                SponsorsCache.serializer(),
+                SponsorsCache(System.currentTimeMillis(), data)
+            )
+        )
+    }
+
+    private suspend fun fetchRemote(): MonthlySponsors? {
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                withRetry(logTag = "Sponsors", maxRetries = 2) {
+                    val api = GLOBAL_CLIENT.get(SPONSORS_API_URL).safeBodyAsJson<GithubContentApi>()
+                    val contentString = decodeBase64(api.content)
+                    GLOBAL_JSON.decodeFromString(MonthlySponsors.serializer(), contentString)
+                }
+            }.getOrElse { e ->
+                Logger.warning(TAG, "Failed to fetch monthly sponsors!", e)
+                null
+            }
+        }
+    }
+}
+
+@Composable
+fun SponsorsDialog(
+    viewModel: SponsorsViewModel,
+    onSupportClick: () -> Unit
+) {
+    val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val data by viewModel.data.collectAsStateWithLifecycle()
+
+    when (ui) {
+        SponsorsOperation.None -> {}
+        SponsorsOperation.LastMonth -> {
+            when (val report = data.dataOrNull()?.lastMonth) {
+                is LastMonthSponsors -> {
+                    val effectClock = rememberSponsorEffectClock()
+                    val outsideColor = onCardColor()
+
+                    LastMonthReportDialog(
+                        report = report,
+                        effectClock = effectClock,
+                        outsideColor = outsideColor,
+                        onSupportClick = onSupportClick,
+                        onClose = {
+                            viewModel.closeLastMonthDialog(report.month)
+                        }
+                    )
+                }
+                else -> {
+                    LaunchedEffect(Unit) { viewModel.closeDialog() }
+                }
+            }
+        }
+        SponsorsOperation.Show -> {
+            val dialogBackground = cardColor(false)
+            val outsideColor = onCardColor()
+
+            AppDialog(
+                onDismissRequest = viewModel::closeDialog,
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .padding(all = 16.dp)
+                        .heightIn(max = rememberDialogMaxHeight())
+                        .fillMaxHeight()
+                        .fillMaxWidth(0.6f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Surface(
+                        modifier = Modifier
+                            .padding(all = 6.dp)
+                            .fillMaxWidth()
+                            .heightIn(max = (maxHeight - 12.dp).coerceAtMost(rememberDialogMaxHeight())),
+                        shape = MaterialTheme.shapes.extraLarge,
+                        color = dialogBackground,
+                        contentColor = onCardColor(),
+                        
