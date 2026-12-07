@@ -17,6 +17,7 @@
  */
 
 package com.movtery.zalithlauncher.ui.activities
+import com.movtery.zalithlauncher.ui.components.SponsorsDialog
 
 import android.annotation.SuppressLint
 import android.content.Intent
